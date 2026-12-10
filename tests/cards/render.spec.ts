@@ -2,13 +2,14 @@
  * Unit tests for the pure card-rendering helpers.
  */
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { markdownToElements } from '../../src/cards/markdown.js';
 import {
   assistantText,
   buildApprovalCard,
   buildApprovalDecidedCard,
   buildCard,
+  setQuietTimeline,
   buildInboundFileCard,
   buildModelPickerCard,
   buildPanelCard,
@@ -192,6 +193,9 @@ describe('collapseSequence', () => {
 });
 
 describe('buildCard', () => {
+  // The fork renders quiet cards by default; the upstream timeline tests opt in.
+  afterEach(() => setQuietTimeline(true));
+
   it('emits a v1 card (no schema field) with header template by status', () => {
     const card = buildCard({ title: 'T', content: 'body', rows: [], status: 'working' });
     // The v1 root-elements layout is used deliberately so the card can carry
@@ -250,7 +254,47 @@ describe('buildCard', () => {
     ).toBe(false);
   });
 
+  it('quiet card hides rows and the row toggle but keeps the status line', () => {
+    const card = buildCard({
+      title: 'T',
+      content: 'answer',
+      rows: [
+        { kind: 'think', id: 't1', text: 'hmm', settled: true },
+        {
+          kind: 'tool',
+          id: 'c1',
+          name: 'bash',
+          status: 'done',
+          summary: 'ls',
+          args: '{"command":"ls"}',
+          result: '',
+        },
+      ],
+      status: 'done',
+    });
+    expect(card.elements.filter((el) => el.tag === 'column_set')).toHaveLength(0);
+    expect(JSON.stringify(card.elements)).not.toContain('Collapse');
+    expect(JSON.stringify(card.elements)).toContain('Done');
+    expect(card.elements.some((el) => el.tag === 'note')).toBe(true);
+  });
+
+  it('quiet working card shows only the status line and the stop button', () => {
+    const card = buildCard({
+      title: 'T',
+      content: '',
+      rows: [{ kind: 'think', id: 't1', text: 'hmm', settled: false }],
+      status: 'working',
+    });
+    expect(card.elements.filter((el) => el.tag === 'column_set')).toHaveLength(0);
+    const labels = card.elements
+      .flatMap((el) => (el.tag === 'action' ? el.actions : []))
+      .flatMap((a) => (a.tag === 'button' ? [a.text.content] : []));
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toContain('Stop');
+  });
+
   it('renders think/tool rows in chronological order with expand buttons', () => {
+    setQuietTimeline(false);
     const card = buildCard({
       title: 'T',
       content: '',
@@ -287,6 +331,7 @@ describe('buildCard', () => {
   });
 
   it('collapsed mode renders one sequence line with an expand toggle', () => {
+    setQuietTimeline(false);
     const card = buildCard({
       title: 'T',
       content: 'done',
@@ -325,6 +370,7 @@ describe('buildCard', () => {
   });
 
   it('expanded mode shows the collapse toggle when rows exist', () => {
+    setQuietTimeline(false);
     const card = buildCard({
       title: 'T',
       content: 'done',
@@ -362,6 +408,7 @@ describe('buildCard', () => {
   });
 
   it('shows copy/retry/panel plus the rows toggle when done', () => {
+    setQuietTimeline(false);
     const card = buildCard({
       title: 'T',
       content: 'done',

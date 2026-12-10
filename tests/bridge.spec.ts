@@ -14,6 +14,11 @@ import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { UserMessage } from '@deepseek-ai/dsh-llm';
 import type { SessionEvent } from '@deepseek-ai/dsh-session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setQuietTimeline } from '../src/cards/render.js';
+
+// The fork's default card is quiet; this file asserts upstream's full timeline.
+beforeEach(() => setQuietTimeline(false));
+afterEach(() => setQuietTimeline(true));
 import {
   type AgentDefaultModelService,
   Bridge,

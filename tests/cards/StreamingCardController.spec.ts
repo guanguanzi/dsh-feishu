@@ -7,13 +7,14 @@
 import { join } from 'node:path';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type { SessionEvent } from '@deepseek-ai/dsh-session';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   type AssistantStreamFrameLike,
   friendlyTurnError,
   StreamingCardController,
   type StreamingCardHost,
 } from '../../src/cards/StreamingCardController.js';
+import { setQuietTimeline } from '../../src/cards/render.js';
 import { StreamingCardManager } from '../../src/cards/streaming.js';
 import type {
   CardAction,
@@ -408,6 +409,7 @@ describe('StreamingCardController', () => {
   });
 
   it('toggle-rows on a HISTORICAL card retargets that card, not the latest (regression)', async () => {
+    setQuietTimeline(false); // the toggle only exists on a card that carries rows
     // User report: expand/collapse on an old card cross-wired to the newest
     // one — the handler keyed everything by chatId. The callback's own
     // message id must address the clicked card.
@@ -443,6 +445,7 @@ describe('StreamingCardController', () => {
     expect(JSON.stringify(updates[0]?.card.elements)).toContain('▸ Expand');
     // …leaving the LATEST card's authoritative state untouched.
     expect(h.controller.state('oc_chat')?.collapsed).toBe(true);
+    setQuietTimeline(true);
   });
 
   it('a finished card is captured at turn/end even if never re-touched (first-card expand)', async () => {

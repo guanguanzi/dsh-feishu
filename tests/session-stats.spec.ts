@@ -10,8 +10,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SessionEvent } from '@deepseek-ai/dsh-session';
-import { afterEach, describe, expect, it } from 'vitest';
-import { buildCard, statsGrouperText } from '../src/cards/render.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildCard, setQuietTimeline, statsGrouperText } from '../src/cards/render.js';
+
+// The stats line only renders in the full timeline, so this file opts out of
+// the fork's quiet default.
+beforeEach(() => setQuietTimeline(false));
+afterEach(() => setQuietTimeline(true));
 import {
   StreamingCardController,
   type StreamingCardHost,
