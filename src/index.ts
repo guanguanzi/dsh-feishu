@@ -45,6 +45,7 @@ import {
   type SessionListRow,
 } from './bridge.js';
 import type { AssistantStreamFrameLike } from './cards/StreamingCardController.js';
+import { setQuietTimeline } from './cards/render.js';
 import { StreamingCardManager } from './cards/streaming.js';
 import type { ScheduleRecordLike } from './commands/surface.js';
 import type { CommandResult } from './commands.js';
@@ -77,6 +78,12 @@ export interface Config {
   readonly model?: string;
   /** Streaming-card patch throttle in ms (default 150). */
   readonly cardThrottleMs?: number;
+  /**
+   * Streaming-card timeline: `true` (default in this fork) renders a quiet
+   * card — assistant text, one status line, and the action buttons only;
+   * `false` restores upstream's think/tool rows and the stats line.
+   */
+  readonly quietTimeline?: boolean;
   /**
    * Environment variable naming the model API key to promote into the dsh
    * credentials seam at boot (default `DEEPSEEK_API_KEY`). The llm adapter
@@ -148,6 +155,7 @@ export const Config: z<Config> = z.object({
   provider: z.string().required(false),
   model: z.string().required(false),
   cardThrottleMs: z.natural().min(1).required(false),
+  quietTimeline: z.boolean().required(false),
   apiKeyEnv: z.string().required(false),
   groupMentionMode: z
     .union([z.const('always'), z.const('never'), z.const('ambient'), z.const('topic')])
@@ -474,6 +482,7 @@ export function apply(ctx: Context, config: Config, deps: ApplyDeps = {}): void 
   // process): every card/panel/command message renders through it.
   const locale = resolveLocale(config);
   setActiveLocale(locale);
+  setQuietTimeline(config.quietTimeline ?? true);
   logger.debug(`[feishu] locale=${locale}`);
   logger.debug(
     `[feishu] routing: allowedChats=${allowedChats !== undefined && allowedChats.length > 0 ? allowedChats.join(',') : '(all)'} ` +

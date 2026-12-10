@@ -109,6 +109,19 @@ export interface CardSnapshot {
 
 /** Header template color per status. `stopped` uses amber — the DSH web
  *  warning semantic for interrupted work (StateDot warning). */
+/**
+ * Streaming-card timeline. `true` (this fork's default) renders a quiet card:
+ * the assistant text, one status line, and the action buttons — think rows,
+ * tool rows, and the session stats line stay off the card while a turn runs.
+ * `false` restores upstream's full chronological timeline.
+ */
+let quietTimeline = true;
+
+/** Toggle whether the streaming card renders the think/tool timeline. */
+export function setQuietTimeline(quiet: boolean): void {
+  quietTimeline = quiet;
+}
+
 const STATUS_TEMPLATE: Record<CardStatus, string> = {
   // wathet is Lark's soft default blue — prettier than the flat `blue`
   // while staying "in progress"; the terminal colors stay semantic.
@@ -553,23 +566,25 @@ export function statsGrouperText(stats: CardSnapshot['sessionStats']): string {
 export function buildCard(snapshot: CardSnapshot): CardJson {
   const elements: CardElement[] = [];
   const collapsed = snapshot.collapsed ?? false;
-  if (collapsed && snapshot.rows.length > 0) {
-    // The minimal sequence, one line: `think → bash → read → …`.
-    elements.push({ tag: 'markdown', content: collapseSequence(snapshot.rows) });
-  } else {
-    for (const row of snapshot.rows) {
-      elements.push(rowElement(row));
+  if (!quietTimeline) {
+    if (collapsed && snapshot.rows.length > 0) {
+      // The minimal sequence, one line: `think → bash → read → …`.
+      elements.push({ tag: 'markdown', content: collapseSequence(snapshot.rows) });
+    } else {
+      for (const row of snapshot.rows) {
+        elements.push(rowElement(row));
+      }
     }
-  }
-  if (elements.length > 0 && snapshot.content.trim() !== '') {
-    elements.push({ tag: 'hr' });
+    if (elements.length > 0 && snapshot.content.trim() !== '') {
+      elements.push({ tag: 'hr' });
+    }
   }
   const body = truncateTail(snapshot.content).trim();
   if (body !== '') {
     elements.push(...markdownToElements(body));
   }
   const stopping = snapshot.stopRequested === true && snapshot.status === 'working';
-  if (snapshot.status !== 'working' || stopping || elements.length === 0) {
+  if (quietTimeline || snapshot.status !== 'working' || stopping || elements.length === 0) {
     elements.push({ tag: 'hr' });
     if (snapshot.status === 'working') {
       // In-progress state stays a visible markdown line (the user is waiting
@@ -635,13 +650,13 @@ export function buildCard(snapshot: CardSnapshot): CardJson {
   // timing group — the host cannot see the web's `node.timing`. Rendered only
   // when there is activity; omitted while working / with no stats.
   const statsText = statsGrouperText(snapshot.sessionStats);
-  if (snapshot.status !== 'working' && statsText !== '') {
+  if (!quietTimeline && snapshot.status !== 'working' && statsText !== '') {
     elements.push({ tag: 'hr' });
     elements.push({ tag: 'markdown', content: statsText });
   }
   // Two button rows: row 1 = state actions (Stop / Copy·Retry·Panel), row 2
   // = the row view toggle — one row of 4 wrapped awkwardly on mobile.
-  elements.push(...statusButtonRows(snapshot.status, snapshot.rows.length > 0, collapsed));
+  elements.push(...statusButtonRows(snapshot.status, !quietTimeline && snapshot.rows.length > 0, collapsed));
   return {
     config: { wide_screen_mode: true },
     header: {
