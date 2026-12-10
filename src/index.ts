@@ -25,6 +25,7 @@ import type { Context } from '@deepseek-ai/cordis';
 import type { Agent } from '@deepseek-ai/dsh-agent';
 import type {} from '@deepseek-ai/dsh-commands';
 import { credentialRef } from '@deepseek-ai/dsh-credentials';
+import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/brand';
 import type { SessionId } from '@deepseek-ai/dsh-session';
 // Carries the `approval/request` event key and `ctx.userQuestions` /
 // `ctx.approval` Context merges into this compilation.
@@ -76,6 +77,13 @@ export interface Config {
   readonly provider?: string;
   /** Model for created agents (default: the provider default). */
   readonly model?: string;
+  /**
+   * Reasoning effort for created agents (an adapter-owned id such as `low`,
+   * `high`, or `max`; default: the dsh default selection's effort). Passed on
+   * every create/resume so a saved deployment default actually reaches the
+   * agents this surface spawns.
+   */
+  readonly reasoningEffort?: string;
   /** Streaming-card patch throttle in ms (default 150). */
   readonly cardThrottleMs?: number;
   /**
@@ -154,6 +162,7 @@ export const Config: z<Config> = z.object({
   dataDir: z.string().required(false),
   provider: z.string().required(false),
   model: z.string().required(false),
+  reasoningEffort: z.string().required(false),
   cardThrottleMs: z.natural().min(1).required(false),
   quietTimeline: z.boolean().required(false),
   apiKeyEnv: z.string().required(false),
@@ -512,7 +521,7 @@ export function apply(ctx: Context, config: Config, deps: ApplyDeps = {}): void 
       const resolved = resolveAgentOptions(ctx, config);
       logger.debug(
         `[feishu] agent options resume session=${String(sessionId)} ` +
-          `provider=${resolved?.provider ?? '(none)'} model=${resolved?.model ?? '(none)'}`,
+          `provider=${resolved?.provider ?? '(none)'} model=${resolved?.model ?? '(none)'} effort=${resolved?.reasoningEffort ?? '(default)'}`,
       );
       const { agent } = await agents.resume({
         resumeSessionId: sessionId as unknown as SessionId,
@@ -828,18 +837,21 @@ function promoteAmbientApiKey(ctx: Context, config: Config): void {
 function resolveAgentOptions(
   ctx: Context,
   config: Config,
-): { provider?: string; model?: string } | undefined {
+): { provider?: string; model?: string; reasoningEffort?: ReasoningEffortId } | undefined {
   const selection = (
     ctx.get('agentDefaultModel') as
-      | { currentSelection(): { provider: string; model: string } }
+      | { currentSelection(): { provider: string; model: string; reasoningEffort?: ReasoningEffortId } }
       | undefined
   )?.currentSelection();
   const provider = config.provider ?? selection?.provider;
   const model = config.model ?? selection?.model;
+  const reasoningEffort =
+    (config.reasoningEffort as ReasoningEffortId | undefined) ?? selection?.reasoningEffort;
   if (provider === undefined && model === undefined) return undefined;
   return {
     ...(provider !== undefined ? { provider } : {}),
     ...(model !== undefined ? { model } : {}),
+    ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
   };
 }
 
